@@ -9,12 +9,12 @@ import re
 import sqlite3
 import subprocess
 import threading
+import xml.etree.ElementTree as ET
 from contextlib import closing
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
-import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -33,10 +33,18 @@ def sha(data):
 
 def local_url(value):
     url = urlsplit(value)
-    if (url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost", "::1"}
-            or url.username or url.password or url.path not in {"", "/"}
-            or url.query or url.fragment):
-        raise ValueError("BASE_URL must be a plain HTTP loopback origin, for example http://127.0.0.1:8000")
+    if (
+        url.scheme != "http"
+        or url.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or url.username
+        or url.password
+        or url.path not in {"", "/"}
+        or url.query
+        or url.fragment
+    ):
+        raise ValueError(
+            "BASE_URL must be a plain HTTP loopback origin, for example http://127.0.0.1:8000"
+        )
     return url
 
 
@@ -48,11 +56,19 @@ class Response:
     body: bytes
 
     def header(self, name, default=""):
-        return next((value for key, value in self.headers if key.lower() == name.lower()), default)
+        return next(
+            (value for key, value in self.headers if key.lower() == name.lower()),
+            default,
+        )
 
     def record(self):
-        return {"status": self.status, "headers": self.headers, "wire_bytes": len(self.wire),
-                "body_bytes": len(self.body), "body_sha256": sha(self.body)}
+        return {
+            "status": self.status,
+            "headers": self.headers,
+            "wire_bytes": len(self.wire),
+            "body_bytes": len(self.body),
+            "body_sha256": sha(self.body),
+        }
 
 
 def _connection(url):
@@ -60,7 +76,11 @@ def _connection(url):
 
 
 def _request(connection, case):
-    headers = {"Host": "meebible.org", "Accept-Encoding": "identity", **case.get("headers", {})}
+    headers = {
+        "Host": "meebible.org",
+        "Accept-Encoding": "identity",
+        **case.get("headers", {}),
+    }
     body = case.get("body")
     if body is not None:
         body = body.encode("ascii")
@@ -72,7 +92,10 @@ def _request(connection, case):
     response = Response(result.status, result.getheaders(), wire, wire)
     if case.get("method") != "HEAD":
         length = response.header("Content-Length")
-        need(not length or int(length) == len(wire), "Content-Length does not match the entity bytes")
+        need(
+            not length or int(length) == len(wire),
+            "Content-Length does not match the entity bytes",
+        )
         if response.header("Content-Encoding").lower() == "gzip":
             response.body = gzip.decompress(wire)
     else:
@@ -119,8 +142,13 @@ class HTTPConnectionPool:
 
 def xml_value(body):
     def node(element):
-        return (element.tag, sorted(element.attrib.items()), (element.text or "").strip(),
-                [node(child) for child in element])
+        return (
+            element.tag,
+            sorted(element.attrib.items()),
+            (element.text or "").strip(),
+            [node(child) for child in element],
+        )
+
     return node(ET.fromstring(body))
 
 
@@ -178,7 +206,22 @@ class Page(HTMLParser):
                     parent["publications"].append(node)
                     node["publication"] = True
                     break
-        if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}:
+        if tag not in {
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+        }:
             self.stack.append(node)
 
     def handle_startendtag(self, tag, attrs):
@@ -202,25 +245,39 @@ class Page(HTMLParser):
             node["text"].append(data)
 
     def value(self, passage=False):
-        result = {"text": words(" ".join(self.text)), "links": sorted(self.links),
-                  "images": sorted(self.images), "forms": self.forms,
-                  "titles": [words("".join(n["text"])) for n in self.titles]}
+        result = {
+            "text": words(" ".join(self.text)),
+            "links": sorted(self.links),
+            "images": sorted(self.images),
+            "forms": self.forms,
+            "titles": [words("".join(n["text"])) for n in self.titles],
+        }
         if passage:
-            result.update(meta={key: words(value) for key, value in self.meta.items()},
-                          verses=[(n["attrs"]["verse"], words("".join(n["text"]))) for n in self.verses],
-                          superscripts=[words("".join(n["text"])) for n in self.superscripts],
-                          holes=[words("".join(n["text"])) for n in self.holes])
+            result.update(
+                meta={key: words(value) for key, value in self.meta.items()},
+                verses=[
+                    (n["attrs"]["verse"], words("".join(n["text"])))
+                    for n in self.verses
+                ],
+                superscripts=[words("".join(n["text"])) for n in self.superscripts],
+                holes=[words("".join(n["text"])) for n in self.holes],
+            )
         return result
 
     def home_value(self, sort_publications=False):
         result = self.value()
         # Compare each language's publications separately from the surrounding text.
-        result["text"] = words(" ".join(
-            text for index, text in enumerate(self.text)
-            if index not in self.publication_text
-        ))
+        result["text"] = words(
+            " ".join(
+                text
+                for index, text in enumerate(self.text)
+                if index not in self.publication_text
+            )
+        )
         # The saved PHP page has a fixed 2013 copyright end year.
-        result["text"] = re.sub(r"(© 2011[–-])\d{4}(?= Ilya Skriblovsky)", r"\1YEAR", result["text"])
+        result["text"] = re.sub(
+            r"(© 2011[–-])\d{4}(?= Ilya Skriblovsky)", r"\1YEAR", result["text"]
+        )
         result["publications"] = []
         for language in self.language_groups:
             names = [words("".join(node["text"])) for node in language["publications"]]
@@ -237,7 +294,7 @@ def database_value(value):
 
 def user_data(directory=None, php_reference=False):
     if php_reference:
-        code = '''
+        code = """
         $out = array();
         foreach (array("startup", "feedback") as $table) {
             $out[$table] = array("rows" => array(), "columns" => array());
@@ -255,10 +312,16 @@ def user_data(directory=None, php_reference=False):
             }
         }
         echo json_encode($out);
-        '''
-        return json.loads(subprocess.check_output(
-            [*COMPOSE, "exec", "-T", "php", "php", "-r", code], text=True))
-    need(directory is not None, "POST checks need USER_DATA_DIR / --user-data, or --php-reference")
+        """
+        return json.loads(
+            subprocess.check_output(
+                [*COMPOSE, "exec", "-T", "php", "php", "-r", code], text=True
+            )
+        )
+    need(
+        directory is not None,
+        "POST checks need USER_DATA_DIR / --user-data, or --php-reference",
+    )
     result = {}
     for table in ("startup", "feedback"):
         result[table] = {"rows": [], "columns": []}
@@ -268,9 +331,18 @@ def user_data(directory=None, php_reference=False):
         with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) as db:
             db.text_factory = database_value
             db.row_factory = sqlite3.Row
-            if db.execute("SELECT count(*) FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]:
-                result[table] = {"rows": [dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY id")],
-                                 "columns": [dict(row) for row in db.execute(f"PRAGMA table_info({table})")]}
+            if db.execute(
+                "SELECT count(*) FROM sqlite_master WHERE name=?", (table,)
+            ).fetchone()[0]:
+                result[table] = {
+                    "rows": [
+                        dict(row)
+                        for row in db.execute(f"SELECT * FROM {table} ORDER BY id")
+                    ],
+                    "columns": [
+                        dict(row) for row in db.execute(f"PRAGMA table_info({table})")
+                    ],
+                }
     return result
 
 
@@ -279,14 +351,21 @@ def delta(before, after):
     for table in ("startup", "feedback"):
         old = before[table]["rows"]
         current = after[table]["rows"]
-        need(current[:len(old)] == old, f"{table}: existing rows changed or disappeared")
-        result[table] = [{key: value for key, value in row.items() if key not in {"id", "time"}}
-                         for row in current[len(old):]]
+        need(
+            current[: len(old)] == old, f"{table}: existing rows changed or disappeared"
+        )
+        result[table] = [
+            {key: value for key, value in row.items() if key not in {"id", "time"}}
+            for row in current[len(old) :]
+        ]
     return result
 
 
 def load_reference():
     manifest = json.loads((REFERENCE / "manifest.json").read_text())
     for name, expected in manifest["files"].items():
-        need(sha((REFERENCE / name).read_bytes()) == expected, f"Reference file changed: {name}")
+        need(
+            sha((REFERENCE / name).read_bytes()) == expected,
+            f"Reference file changed: {name}",
+        )
     return manifest

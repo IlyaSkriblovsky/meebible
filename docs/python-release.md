@@ -1,6 +1,6 @@
 # Python release and recovery
 
-This guide prepares migration steps 10 and 11. Only the local rehearsal has been performed. No production service, proxy, or user database has been changed.
+The owner reported successful production deployment and a passing full-mode test-suite run on 2026-11-17. They used their own deployment procedure. This guide preserves the release and recovery procedure prepared and rehearsed during migration.
 
 Run commands from the project root. The owner confirmed an x86_64 server (`linux/amd64`) and the old user databases at `www/startup.sqlite` and `www/feedback.sqlite`. The Python service uses `data/`. Host Python 3.11+ and Docker Compose v2 are required for the commands below. Record the actual old PHP/internal-nginx container names, current loopback listener, and external proxy's live config/reload mechanism before the maintenance window; those are installation-specific and cannot be inferred from the repository.
 

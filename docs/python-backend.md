@@ -1,6 +1,6 @@
 # MeeBible Python backend
 
-**Status: the Python Docker environment is built and locally checked.** All 99 unit/API cases pass. The Compose project runs Uvicorn directly behind the server's existing external reverse proxy. The final image passed 93 quick checks and 109,718 full checks through a local copy of the prepared external proxy, including all 109,505 chapters and POST writes, with no failures or skips. Applying and checking the real external proxy remains release work. Container failure injection and input-limit checks pass. The [release guide](python-release.md) and [amd64 rehearsal](python-release-verification.md) cover the confirmed x86_64 server, `www/` user-data transfer, and recovery. Release preparation is complete; production has not been switched.
+**Status: the Python backend is running in production.** On 2026-11-17, the owner reported completing deployment using their own procedure, confirmed that the service works, and reported a successful full-mode test-suite run on the deployed service. The migration is complete. The configuration and release instructions below describe the repository setup and prepared operating procedures.
 
 See the [migration plan](python-migration-plan.md) for work order, status, completion criteria, and decisions. Keep this guide in simple English.
 
@@ -101,9 +101,9 @@ The smaller PHP setup check remains `python3 tools/php-reference/reference.py ch
 
 Production comparison uses a separate, limited read-only procedure described in the plan. Do not point the normal test suite, which includes POST and invalid requests, at production.
 
-## Deployment and switching servers
+## Production deployment
 
-Follow [release and recovery](python-release.md). Select a uniquely tagged, validated amd64 image with `MEEBIBLE_IMAGE`; the default remains `meebible-python:local`. Stop old writers before the final `www/` database backup, restore into a new staging directory, set UID/GID 10001, and recreate the service after installing `data/`. The existing external proxy must be switched using its live administrative configuration. No automated PHP rollback is provided.
+The owner reported successful production deployment and a passing full-mode test-suite run on 2026-11-17. They used their own deployment procedure. The [release and recovery guide](python-release.md) contains the procedure prepared during migration, and [the rehearsal record](python-release-verification.md) covers the earlier local checks.
 
 ## Updates and maintenance
 

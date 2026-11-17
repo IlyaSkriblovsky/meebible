@@ -1,12 +1,12 @@
 # MeeBible Python migration plan
 
-Last updated: 2026-11-07.
+Last updated: 2026-11-17.
 
 The goal is to keep existing MeeBible clients on Symbian and MeeGo working by replacing PHP 5.6 with a small Python + FastAPI service. New features, new users, and a redesign are out of scope. We will not migrate to PHP 8.
 
 This document tracks the plan, completion criteria, main results, and decisions. The source-based API and website contract is in [Backend contract](backend-contract.md). Keep the description of the built service and operating instructions in the separate [Python backend guide](python-backend.md). Write project documents in simple English.
 
-**Current status:** steps 6–9 are complete for the local final image and prepared external proxy configuration. All 99 pytest cases pass. Through the local copy of the external proxy, quick passed 93 checks and full passed 109,718 checks, including all 109,505 chapters and POST storage checks, without failures or skips. Fourteen SQLite failure/recovery checks and twelve HTTP input-limit checks pass. Step 5 is also complete: 17 safe production GETs match the local PHP reference except for an explained home-page script URL and deployment headers. Step 10 release preparation is also complete: backup/transfer/recovery were rehearsed on synthetic data and the amd64 candidate passed quick/full. Applying the prepared proxy changes and switching production remain pending. Production has not been changed.
+**Current status:** the migration to Python is complete. On 2026-11-17, the owner reported deploying the Python backend to production using their own procedure, confirmed that the service works, and reported a successful full-mode test-suite run against the deployed service. Step 11 is recorded as Done on that basis. Earlier local validation and rehearsal results remain documented in the log below.
 
 ## Work plan
 
@@ -24,15 +24,15 @@ Statuses: **Not started**, **In progress**, **Done**, **Blocked**. Mark a step a
 | 8 | Build the Python Docker environment | A Dockerfile and updated Compose configuration run Python; dependencies use the lock file; code/content are read-only; user data has a separate persistent writable path; startup, shutdown, and restart are checked | Done |
 | 9 | Check all content and the final environment | Quick and full suites pass on the final Python image; external proxy behavior is checked, including all 109,505 advertised chapters; POST, errors, permissions, persistence, gzip, caching, and concurrent downloads are checked; differences are explained and accepted | Done |
 | 10 | Prepare the release and operating guide | Tested commands cover startup, tests, updates, backup, restore, and switching servers; dependency versions are pinned; project layout and limits are documented; user-data transfer and recovery are rehearsed | Done |
-| 11 | Switch production to Python | User SQLite databases are copied consistently with old writes stopped; the upstream is switched; reads, writes, logs, and redirects are checked; old PHP no longer serves public requests | Not started |
+| 11 | Switch production to Python | User SQLite databases are copied consistently with old writes stopped; the upstream is switched; reads, writes, logs, and redirects are checked; old PHP no longer serves public requests | Done |
 
-Implementation can proceed in parts as contracts become clear. Run the full content checks and final comparison on the final image and configuration. This plan does not mean that production has already been changed.
+All migration steps are recorded as Done. The production deployment and successful full-mode test run were reported by the owner on 2026-11-17.
 
 The owner has written the Python service. The assistant maintains external tests and reference evidence. Implementation unit tests belong to the Python code; the external HTTP suite stays independent of that implementation.
 
-## Next work
+## Completion
 
-1. **Switch production (step 11).** Use the [release guide](python-release.md). The owner confirmed x86_64 and old user databases under `www/`. Before the maintenance window, record the actual old PHP container, live external proxy config/reload mechanism, and final reviewed image ID. Stop old writers, back up consistently, restore to `data/` with UID/GID 10001, recreate the candidate, and switch the existing proxy. Check live reads, known real writes, logs, redirects, and a phone client. No live action has been performed by local preparation.
+The owner completed the production deployment independently and confirmed successful operation and a passing full-mode test run. The release guide records the prepared procedure and local rehearsal. The production deployment followed the owner's own procedure.
 
 ## Agreed scope
 
@@ -261,3 +261,9 @@ Unsafe behavior in the old implementation is not a compatibility requirement. Co
 - Transferred three exact PHP-schema synthetic rows per table, confirmed old rows and new writes survive, then backed up the latest 11/15-row state. A deliberately broken startup exited 42 and failed readiness. Preserved/corrupted the failed test data, restored the latest bundle into a new directory, recreated the known-good candidate, and verified all acknowledged rows and file hashes were retained. The temporary source/content archive matched all 101 database hashes.
 - An initial manually created fixture omitted column types; it was rejected by the HTTP suite, replaced with a captured-schema generator, and recorded separately. No production database, server, proxy, or real client was touched. Local containers were removed and prior default reports restored. See [rehearsal evidence](python-release-verification.md).
 - Step 10 is complete as release preparation. Step 11 remains: the real maintenance/cutover and live-client checks require the actual server administration details and a final reviewed production artifact.
+
+### 2026-11-17 — step 11: production deployment completed
+
+- The owner reported that the Python backend has been deployed to the production server and that the service works.
+- The owner performed the deployment using their own procedure and reported a successful full-mode run of the project test suite against the deployed service.
+- Marked step 11 Done and the Python migration complete, based on the owner's report. The reported deployment procedure and production test result are distinct from the earlier locally rehearsed release procedure and its recorded counts/timings.

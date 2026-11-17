@@ -126,3 +126,7 @@ Final quick/full tests used project `meebible-stage9-check`, a dedicated host bi
 Reports/logs: `.local/stage9-quick.json`, `.local/stage9-full.json`, `.local/stage9-quick.log`, `.local/stage9-full.log`. Previous default report files were restored afterward. A sample during the full run reported 67.16 MiB / 25 tasks for Python and 3.191 MiB / 2 tasks for nginx. This is not a measured peak or a capacity guarantee. No hard CPU or total-memory cap is configured; process/tmpfs/input bounds are documented in the backend guide.
 
 Local stage 9 validation is complete. Production comparison, backup/restore and data-transfer rehearsal, applying/checking the live external proxy, deployment architecture validation, and a real-client check remain later work. No public requests or production changes were made.
+
+## Production deployment reported on 2026-11-17
+
+The owner reported deploying the Python backend to the production server using their own procedure, confirmed that the service works, and reported a successful full-mode run of the project test suite against the deployed service. This production result is recorded from the owner's report. Counts and timings above belong to the earlier local runs. Migration step 11 is marked Done in [the migration plan](../../docs/python-migration-plan.md).

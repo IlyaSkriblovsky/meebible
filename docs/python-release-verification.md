@@ -1,6 +1,6 @@
 # Release rehearsal — 2026-11-07
 
-Migration step 10 is complete as local release preparation. The owner confirmed an x86_64 production server and old database paths `www/startup.sqlite` and `www/feedback.sqlite`. No production service or real user database participated in the rehearsal. Step 11 (the live switch) has not been performed.
+Migration step 10 is complete as local release preparation. The owner confirmed an x86_64 production server and old database paths `www/startup.sqlite` and `www/feedback.sqlite`. No production service or real user database participated in the rehearsal. At the time of this rehearsal, step 11 (the live switch) was pending. On 2026-11-17, the owner reported completing production deployment with their own procedure and a successful full-mode test-suite run.
 
 ## Candidate and environment
 
@@ -62,6 +62,6 @@ Preserved the failed directory, deliberately corrupted its feedback database, re
 
 This tests both failed-start detection and recovery without rolling back acknowledged writes to a stale pre-transfer snapshot. It does not claim that the live external proxy was reloaded or that a real phone has been checked.
 
-## Remaining live work
+## Cutover work identified at rehearsal
 
-Before step 11, record the actual old PHP container identifier, live proxy config path and validation/reload method, old listening port/internal nginx container, selected free new loopback port, production image ID, and maintenance procedure. Commit the reviewed release tooling/configuration before building the final production artifact. Use the [release guide](python-release.md) to take a final stopped-writer backup from `www/`, restore to `data/`, recreate the selected Python image, and switch the existing external proxy. Verify live availability, real submissions, and a client only during that authorized cutover.
+The rehearsal identified the following preparation for step 11. Record the actual old PHP container identifier, live proxy config path and validation/reload method, old listening port/internal nginx container, selected free new loopback port, production image ID, and maintenance procedure. Commit the reviewed release tooling/configuration before building the final production artifact. Use the [release guide](python-release.md) to take a final stopped-writer backup from `www/`, restore to `data/`, recreate the selected Python image, and switch the existing external proxy. Verify live availability, real submissions, and a client only during that authorized cutover.
