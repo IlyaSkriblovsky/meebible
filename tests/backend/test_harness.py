@@ -89,7 +89,7 @@ class HarnessChecks(unittest.TestCase):
         self.assertEqual(php, {case["id"] for case in cases("php", include_optional=True)})
 
     def test_optional_query_checks_keep_their_strict_validation(self):
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
         for case in cases("python", include_optional=True):
             if not case.get("python_optional") or case["python"]["kind"] != "controlled":
@@ -105,7 +105,7 @@ class HarnessChecks(unittest.TestCase):
     def test_optional_chapter_post_checks_status_allow_and_error_body(self):
         case = next(case for case in cases("python", include_optional=True)
                     if case["id"] == "chapter-method-post")
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
         headers = [("Content-Type", "text/plain"), ("Allow", "GET, HEAD")]
         response = Response(405, headers, b"", b"Method Not Allowed")
@@ -148,7 +148,7 @@ class HarnessChecks(unittest.TestCase):
         case = next(case for case in cases("python") if case["id"] == "static-range")
         entry = indexed[case["id"]]
         body = (REFERENCE / entry["body_file"]).read_bytes()
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
 
         def headers(mime):
@@ -195,7 +195,7 @@ class HarnessChecks(unittest.TestCase):
         manifest = load_reference()
         indexed = {entry["request"]["id"]: entry for entry in manifest["cases"]}
         case = next(case for case in cases("python") if case["id"] == "passage-normalize-sort")
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
         entry = indexed["passage-range"]
         target = Response(200, entry["response"]["headers"], b"", (REFERENCE / entry["body_file"]).read_bytes())
@@ -215,7 +215,7 @@ class HarnessChecks(unittest.TestCase):
         manifest = load_reference()
         indexed = {entry["request"]["id"]: entry for entry in manifest["cases"]}
         case = next(case for case in cases("python") if case["id"] == "passage-normalize-sort")
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
         for location in ("", "/t/kjv/e/ge/1/2", case["path"],
                          "http://example.org/t/kjv/e/ge/1/1-3", "https://meebible.org/t/kjv/e/ge/1/1-3"):
@@ -233,7 +233,7 @@ class HarnessChecks(unittest.TestCase):
         manifest = load_reference()
         indexed = {entry["request"]["id"]: entry for entry in manifest["cases"]}
         case = next(case for case in cases("python") if case["id"] == "passage-slash")
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
         entry = indexed["passage-single"]
         target = Response(200, entry["response"]["headers"], b"", (REFERENCE / entry["body_file"]).read_bytes())
@@ -247,7 +247,7 @@ class HarnessChecks(unittest.TestCase):
     def test_missing_passage_verses_keep_200_and_check_the_remaining_content(self):
         manifest = load_reference()
         indexed = {entry["request"]["id"]: entry for entry in manifest["cases"]}
-        args = SimpleNamespace(profile="python", user_data=None, php_reference=False,
+        args = SimpleNamespace(profile="python", user_data=None,
                                base_url="http://127.0.0.1:8000")
         for case in cases("python"):
             if case["id"] not in {"passage-missing-verse", "passage-partial-verse"}:
@@ -290,7 +290,7 @@ class HarnessChecks(unittest.TestCase):
         after = {table: {"rows": [], "columns": []} for table in ("startup", "feedback")}
         values = {**case["python"]["values"], "email": "user tag@example.org"}
         after["feedback"]["rows"] = [{"id": 1, "time": "2026-10-24 00:00:00", **values}]
-        args = SimpleNamespace(profile="python", user_data="unused", php_reference=False,
+        args = SimpleNamespace(profile="python", user_data="unused",
                                base_url="http://127.0.0.1:8000")
         response = Response(200, [("Content-Type", "text/plain;charset=UTF-8")], b"ok", b"ok")
         with patch("run.request", return_value=response), patch("run.user_data", side_effect=[before, after]):
@@ -302,7 +302,7 @@ class HarnessChecks(unittest.TestCase):
         before = {table: {"rows": [], "columns": []} for table in ("startup", "feedback")}
         after = {table: {"rows": [], "columns": []} for table in ("startup", "feedback")}
         after["feedback"]["rows"] = [{"id": 1, "time": "2026-10-24 00:00:00", "message": "bad write"}]
-        args = SimpleNamespace(profile="python", user_data="unused", php_reference=False,
+        args = SimpleNamespace(profile="python", user_data="unused",
                                base_url="http://127.0.0.1:8000")
         response = Response(400, [("Content-Type", "text/plain")], b"bad input", b"bad input")
         with patch("run.request", return_value=response), patch("run.user_data", side_effect=[before, after]):

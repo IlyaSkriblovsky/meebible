@@ -1,8 +1,10 @@
 # MeeBible backend contract
 
+> Historical context: `www/`, `tools/php-reference/`, and the PHP startup/capture tools were removed on 2026-11-23 after production migration. References to those paths below describe the former implementation and migration work, not current runtime dependencies. The saved compatibility fixtures remain in `tests/backend/reference/`. See the [Python guide](python-backend.md) for current operation.
+
 Last updated: 2026-11-04.
 
-This is the contract for the Python migration, based on source review and local PHP 5.6.40 observations. It describes the old code, client expectations, and deliberate fixes. Local reference responses and external tests are now available; see the [test guide](backend-tests.md). Production comparison has not started.
+This is the contract for the Python migration, based on source review and local PHP 5.6.40 observations. It describes the old code, client expectations, and deliberate fixes. Local reference responses and external tests are now available; see the [test guide](backend-tests.md). Production comparison and migration are complete; the observations below retain their historical context.
 
 See the [migration plan](python-migration-plan.md) for scope and progress and the [backend guide](python-backend.md) for setup and operation.
 
@@ -12,12 +14,12 @@ The review covers the PHP routes and handlers, response classes, website templat
 
 | Source | What it defines |
 | --- | --- |
-| [`www/urls.php`](../www/urls.php), [`www/core/Framework.php`](../www/core/Framework.php), [`www/route.php`](../www/route.php) | Route matching and request dispatch |
-| [`www/core/Response.php`](../www/core/Response.php) | Content types, lengths, XML, templates, and redirects |
-| [`www/views/`](../www/views/), [`www/loadchapter.inc.php`](../www/loadchapter.inc.php) | Parameters, queries, responses, errors, and writes |
-| [`www/templates/`](../www/templates/), [`www/static/`](../www/static/) | Public pages, links, forms, and files |
-| [`reference nginx.conf`](../tools/php-reference/nginx.conf), [`proxy.conf`](../proxy.conf), [`docker-compose.yml`](../docker-compose.yml) | Historical PHP FastCGI/static/compression settings are preserved in the isolated reference; root Compose now runs Python for the external proxy |
-| [`tools/php-reference/`](../tools/php-reference/compose.yml) | Tested local PHP environment; image identities and results are in [verification.md](../tools/php-reference/verification.md) |
+| `www/urls.php` (historical, removed), `www/core/Framework.php` (historical, removed), `www/route.php` (historical, removed) | Route matching and request dispatch |
+| `www/core/Response.php` (historical, removed) | Content types, lengths, XML, templates, and redirects |
+| `www/views/` (historical, removed), `www/loadchapter.inc.php` (historical, removed) | Parameters, queries, responses, errors, and writes |
+| `www/templates/` (historical, removed), `www/static/` (historical, removed) | Public pages, links, forms, and files |
+| `reference nginx.conf` (historical, removed), [`proxy.conf`](../proxy.conf), [`docker-compose.yml`](../docker-compose.yml) | Historical PHP FastCGI/static/compression settings are available in Git history and saved reference evidence; root Compose runs Python for the external proxy |
+| `tools/php-reference/` (historical, removed) | Tested local PHP environment; image identities and results are in [verification.md](php-reference-verification.md) |
 | [`src/Paths.cpp`](../src/Paths.cpp), [`src/Settings.cpp`](../src/Settings.cpp) | Service URL and client defaults |
 | [`src/Languages.cpp`](../src/Languages.cpp), [`src/MetaInfoParser.cpp`](../src/MetaInfoParser.cpp) | Metadata requests, parsing, and caching |
 | [`src/Translation.cpp`](../src/Translation.cpp), [`src/TranslationInfoParser.cpp`](../src/TranslationInfoParser.cpp) | Book/chapter metadata and chapter requests |
@@ -32,7 +34,7 @@ Statements about PHP code below are source findings unless a local runtime check
 ### Confirmed environment
 
 - The owner confirmed PHP **5.6.40** from the official **`php:5.6-fpm`** Docker image. The local reference uses this version. The tag alone does not identify the exact image; use the recorded digest and architecture.
-- The local reference now pins this image by digest and runs linux/amd64 with nginx 1.25.4. SQLite3, DOM, and mbstring are present. PHP runs in `/www`; SQLite is 3.8.10.2 and libxml is 2.9.4. Exact identities and settings are recorded in [verification.md](../tools/php-reference/verification.md).
+- The local reference now pins this image by digest and runs linux/amd64 with nginx 1.25.4. SQLite3, DOM, and mbstring are present. PHP runs in `/www`; SQLite is 3.8.10.2 and libxml is 2.9.4. Exact identities and settings are recorded in [verification.md](php-reference-verification.md).
 - The reference sets `date.timezone=UTC` explicitly because an unset timezone produced warnings during cold Smarty compilation and broke response headers. Other image defaults remain, including UTF-8, displayed errors, no output buffering, `variables_order=EGPCS`, and an unset `request_order`. These are known local settings, not confirmed production settings.
 - No local Qt runtime is available. Installing a current Qt version would not establish the behavior of the old clients. Use versioned historical source code for Qt-specific questions and save source-based fixtures in the test suite later.
 - The exact Qt patch version used by each shipped client is not recorded here. The form encoding paths in upstream 4.7.4 and 4.8.0 were reviewed and agree. This is source evidence, not a test on a phone or proof about every vendor patch.
@@ -62,7 +64,7 @@ Methods in this table are the methods used by the client or browser. Old PHP doe
 
 ## Routing and HTTP details
 
-### Current PHP routing
+### Historical PHP routing
 
 - nginx sends application requests to the fixed script `/www/route.php`. A URL such as `/chapter.php` is not direct execution of that file. `/static/` and the exact favicon path are handled separately by nginx.
 - PHP matches the raw `REQUEST_URI`, including its query string. `/`, `/privacy`, `/donate`, `/donate-mobile`, `/meta`, `/startup`, `/feedback`, and `/fb` require exact matches.
@@ -283,7 +285,7 @@ Insert values are `datetime('now')`, name, email, and message. The client report
 ### Shared write behavior
 
 - Normal result: 200, `text/plain`, body `ok` (two bytes in the Response object).
-- Files are currently `www/startup.sqlite` and `www/feedback.sqlite`, relative to the PHP working directory. Python will move writable data to a separate configured directory while retaining the schemas and records.
+- PHP historically used `www/startup.sqlite` and `www/feedback.sqlite`. Production now uses `data/startup.sqlite` and `data/feedback.sqlite` through the Python container mount, retaining the schemas and records.
 - IDs are assigned by SQLite. `datetime('now')` uses UTC with second precision. Match the stored timestamp format; IDs and times are variable values in tests.
 - Each request inserts a new row. There is no deduplication or idempotency key. Do not add one by guessing from message contents or device ID.
 - Old handlers do not inspect write results before returning `ok`. Python must commit before success and return an error on failure. Do not silently drop a message or startup record.

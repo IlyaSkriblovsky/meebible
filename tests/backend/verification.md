@@ -1,5 +1,7 @@
 # External test verification
 
+> Historical context: `www/`, `tools/php-reference/`, and the PHP startup/capture tools were removed on 2026-11-23 after production migration. References to those paths below describe the former implementation and migration work, not current runtime dependencies. The saved compatibility fixtures remain in `tests/backend/reference/`. See the [Python guide](../../docs/python-backend.md) for current operation.
+
 Checked on 2026-10-24. Result: **PASS for the local PHP profile**. The Python service is being written by the owner;
 these results do not claim that it passes yet.
 
@@ -33,7 +35,7 @@ Complete chapter index SHA-256, identical for the full sweep and final quick run
 
 The full run started with the normal one-CPU PHP limit. During the sweep it was raised to two, the maximum available in
 this Docker VM. The final quick and isolation checks used the restored one-CPU limit. All other container settings
-stayed as described in the [PHP setup](../../docs/php-reference.md). Original resource notes are in the capture
+stayed as described in the [PHP setup](../../docs/php-reference-verification.md). Original resource notes are in the capture
 manifest.
 
 Local detailed reports and compressed response-header logs are in `.local/`, which is ignored by Git. The reports

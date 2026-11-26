@@ -1,5 +1,7 @@
 # Release rehearsal — 2026-11-07
 
+> Historical context: `www/`, `tools/php-reference/`, and the PHP startup/capture tools were removed on 2026-11-23 after production migration. References to those paths below describe the former implementation and migration work, not current runtime dependencies. The saved compatibility fixtures remain in `tests/backend/reference/`. See the [Python guide](python-backend.md) for current operation.
+
 Migration step 10 is complete as local release preparation. The owner confirmed an x86_64 production server and old database paths `www/startup.sqlite` and `www/feedback.sqlite`. No production service or real user database participated in the rehearsal. At the time of this rehearsal, step 11 (the live switch) was pending. On 2026-11-17, the owner reported completing production deployment with their own procedure and a successful full-mode test-suite run.
 
 ## Candidate and environment

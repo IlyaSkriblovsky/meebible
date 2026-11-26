@@ -1,8 +1,10 @@
 # Python release and recovery
 
+> Historical context: `www/`, `tools/php-reference/`, and the PHP startup/capture tools were removed on 2026-11-23 after production migration. References to those paths below describe the former implementation and migration work, not current runtime dependencies. The saved compatibility fixtures remain in `tests/backend/reference/`. See the [Python guide](python-backend.md) for current operation.
+
 The owner reported successful production deployment and a passing full-mode test-suite run on 2026-11-17. They used their own deployment procedure. This guide preserves the release and recovery procedure prepared and rehearsed during migration.
 
-Run commands from the project root. The owner confirmed an x86_64 server (`linux/amd64`) and the old user databases at `www/startup.sqlite` and `www/feedback.sqlite`. The Python service uses `data/`. Host Python 3.11+ and Docker Compose v2 are required for the commands below. Record the actual old PHP/internal-nginx container names, current loopback listener, and external proxy's live config/reload mechanism before the maintenance window; those are installation-specific and cannot be inferred from the repository.
+Run commands from the project root. The owner confirmed an x86_64 server (`linux/amd64`). Production now uses the Python service and user databases in `data/`. Host Python 3.11+ and Docker Compose v2 are required. Production administration belongs to the owner. The first-cutover section below is retained only as historical migration context.
 
 ## Build and identify a candidate
 
@@ -36,7 +38,7 @@ cp docker-compose.yml proxy.conf uv.lock "$MEEBIBLE_BACKUP/"
 docker image inspect "$MEEBIBLE_IMAGE" > "$MEEBIBLE_BACKUP/image.json"
 ```
 
-The source archive includes the tracked Bible content. It excludes untracked production databases and uncommitted live proxy settings: back those up separately. Save the real external proxy configuration, including TLS/CORS settings and its current upstream, to the same private backup location. Do not replace it wholesale with the repository's example. No database backup should be placed under `www/` or made publicly downloadable.
+The source archive includes the tracked Bible content. It excludes untracked production databases and uncommitted live proxy settings: back those up separately. Save the real external proxy configuration, including TLS/CORS settings and its current upstream, to the same private backup location. Do not replace it wholesale with the repository's example. Never make database backups publicly downloadable.
 
 ## Consistent user-data backup and transfer
 
@@ -44,24 +46,24 @@ The source archive includes the tracked Bible content. It excludes untracked pro
 
 The two files are copied sequentially, so stop **all writers** before taking a cutover backup. `--writers-stopped` is an operator assertion, not an automatic lock on other services. The tool deliberately refuses missing databases rather than silently treating missing production data as empty. A failed backup has no completion manifest; verify it before transfer. Backup and restore both require new output directories.
 
-For the cutover window (step 11, not executed as part of preparation):
+For current Python backup and restore (the original PHP cutover is complete):
 
-1. Put the external proxy into the site's maintenance procedure so new writes cannot reach PHP. Wait for in-flight requests to finish. Stop the identified old PHP container and any other process that writes these files. Do not stop an arbitrary container based on an assumed name. Keep maintenance active until the Python health/read checks succeed.
-2. Take the final consistent backup from `www/`:
+1. Use the site's maintenance procedure to block new writes. Wait for in-flight requests and stop the Python backend and any other writers. Keep maintenance active until health/read checks succeed.
+2. Take a consistent backup from `data/`:
 
 ```sh
-python3 tools/release/user_data.py backup --source www --output "$MEEBIBLE_BACKUP/user-data" --writers-stopped
+python3 tools/release/user_data.py backup --source data --output "$MEEBIBLE_BACKUP/user-data" --writers-stopped
 python3 tools/release/user_data.py verify --source "$MEEBIBLE_BACKUP/user-data"
 python3 tools/release/user_data.py restore --source "$MEEBIBLE_BACKUP/user-data" --output data.next
 sudo chown -R 10001:10001 data.next
 ```
 
 3. With Python also stopped, preserve any existing `data/` under a unique maintenance name and rename `data.next` to `data`. Do not overwrite an existing live directory or copy SQLite files over a running service. Recreating the container is required after changing a bind source directory: a simple restart may retain the old directory mount.
-4. Keep the old `www/` files and the final backup private and unchanged. Compare backup manifest row counts and restored file hashes before opening traffic. No schema migration is needed.
+4. Keep the previous data directory and the backup private and unchanged. Compare backup manifest row counts and restored file hashes before opening traffic. No schema migration is needed.
 
 A backup directory with a manifest is self-contained: restore rejects WAL/journal sidecars, damaged databases, wrong schemas, changed values/hashes, and incomplete manifests. It restores into a new directory, never over `data/`. Use this staging approach for routine restores as well. File hashes detect accidental corruption; they are not a signature against a hostile party that can rewrite the manifest.
 
-## Start and switch
+## Historical first cutover: start and switch
 
 For the first cutover, use a verified free loopback port (10002 below), because the old internal nginx may still own 10001. Check listeners with the server's `ss -ltnp` or `lsof -iTCP -sTCP:LISTEN` before choosing it. This allows the proxy switch to be explicit and avoids a bind collision. The default development port stays 10001. Persist the reviewed image tag and chosen port in a private environment file; keep the image ID recorded with the release:
 

@@ -17,7 +17,7 @@ Full-text unicode-aware search is supported. You can find Bible places by phrase
 - [Python migration plan and progress](docs/python-migration-plan.md)
 - [Backend contract and compatibility checks](docs/backend-contract.md)
 - [External backend tests](docs/backend-tests.md)
-- [Python backend guide](docs/python-backend.md) (reference server and tests ready; Python service is being written)
+- [Python backend guide](docs/python-backend.md) (running in production)
 
 ## Support
 

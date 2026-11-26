@@ -8,4 +8,4 @@ These files come from the isolated PHP 5.6.40 server and the fixed SQLite snapsh
 
 Some PHP cases return 200 with warnings or write bad values. The Python profile has explicit rules for those cases in `../cases.py`. The old response is evidence of a bug, not a requirement to preserve it. The literal-plus rule is a deliberate Python fix agreed with the owner.
 
-Capture new evidence to a new directory with `../capture.py` and review it explicitly. Test failures never replace these files. See the [test guide](../../../docs/backend-tests.md) and [verification results](../verification.md).
+The PHP runtime and capture tool were retired on 2026-11-23. Paths to the old implementation in the manifest and bodies are historical evidence; tests do not access them. Preserve these fixtures unchanged. Test failures never replace these files. See the [test guide](../../../docs/backend-tests.md) and [verification results](../verification.md).

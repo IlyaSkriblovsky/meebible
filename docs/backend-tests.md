@@ -2,7 +2,7 @@
 
 The tests send real HTTP requests. They do not import application code or require a particular Python framework. Python 3.11 or later is enough; there are no packages to install. The server must run separately.
 
-Use these tests while writing the Python backend. The default `python` profile keeps the client contract and checks the agreed fixes. The `php` profile checks the old local server against saved observations, including its known bugs.
+Use these tests when changing the Python backend. The default `python` profile keeps the client contract and checks the agreed fixes. The `php` comparison profile preserves old expectations, including known bugs; it does not start or require PHP. Normal validation uses the default Python profile.
 
 ## Run against your implementation
 
@@ -66,25 +66,7 @@ These are test expectations, not an implementation. Keep the code of the Python 
 
 The PHP profile records several unsafe cases as 200 with diagnostics, empty XML, converted strings, or unexpected writes. Those observations are evidence, not Python requirements. It never fetches `/fb`. The Python profile checks `/fb` only as a removed route on the new service.
 
-## Check the old local server
-
-Prepare and start the isolated server using [the PHP guide](php-reference.md). Then:
-
-```sh
-BASE_URL=http://127.0.0.1:10056 python3 tests/backend/run.py quick --profile php --php-reference
-BASE_URL=http://127.0.0.1:10056 python3 tests/backend/run.py full --profile php --php-reference
-docker compose -f tools/php-reference/compose.yml down
-```
-
-`--php-reference` reads only that server's tmpfs databases through `docker compose exec`. It is restricted to the PHP profile and local port 10056. The `python` profile normally uses a host directory instead. Use a distinct port for your implementation, so the test profile and data observer cannot get mixed up.
-
-For a faster full check under emulation, the tested local container can temporarily use both CPUs available in this Docker VM:
-
-```sh
-docker update --cpus 2 meebible-php56-reference-php-1
-```
-
-The normal Compose limit is one CPU. Restore it with `docker update --cpus 1 meebible-php56-reference-php-1`, or remove the containers with `down` and start again. This changes only a resource limit; the image, PHP settings, content, mounts, and network stay the same. The capture manifest records the temporary increase used during verification.
+## Test tool checks
 
 To run the test tools' own checks without a server:
 
@@ -98,17 +80,9 @@ These checks prove that the tools reject public targets, changed chapter bytes, 
 
 The committed references are in [`tests/backend/reference/`](../tests/backend/reference/manifest.json). The manifest records the source revision, pinned images, PHP settings, configuration hashes, original status/headers, raw ASCII form bodies, synthetic write results, and file hashes. Decoded sample responses and gzip entities are saved in `bodies/`. All translation XML is included. `chapters.json.gz` stores the complete chapter byte/hash index from the fixed SQLite snapshot; the bodies already exist in that snapshot and are not duplicated in Git. Full mode checks those expected bytes over HTTP.
 
-Capture is an explicit command that only targets the verified PHP server:
+The PHP runtime, startup instructions, and `tests/backend/capture.py` were removed after migration. Saved responses, manifest hashes, and the chapter index remain unchanged. Historical capture paths in the manifest describe provenance, not runtime dependencies. The runner needs only these references, a local Python server, and temporary user databases. Test failures never update references. The former capture procedure is available in Git history; do not regenerate fixtures from the Python implementation under test.
 
-```sh
-python3 tests/backend/capture.py --output tests/backend/.local/reference-new
-```
-
-The command first verifies the old server's isolation and snapshot. The output directory must not exist. It will not overwrite a reference or read production. It makes local POST and malformed requests and records only synthetic user values. Run it with fresh tmpfs databases when reviewing a new capture.
-
-Review differences in status, headers, body bytes/XML values, and stored form fields before replacing anything. Compare content/image/configuration hashes first. Different Date values, synthetic timestamps, and compressed bytes can be expected; changes to decoded chapter bytes need explanation. The normal test runner has no capture/update option.
-
-The full test suite is available for implementation work, but this is not release approval. Production comparison, failure injection for database/disk errors, final filesystem permissions, external proxy limits, and the full checks on the final Python image still belong to later migration steps. These protocol checks do not prove rendering on a real phone.
+These protocol checks do not prove rendering on a real phone. Historical release evidence is in [the rehearsal record](python-release-verification.md).
 
 ## Python unit and API integration tests
 

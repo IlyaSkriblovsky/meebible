@@ -1,4 +1,4 @@
-"""Requests shared by explicit reference capture and external test runs."""
+"""External test requests, including preserved historical PHP observations."""
 
 from urllib.parse import quote
 

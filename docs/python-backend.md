@@ -4,7 +4,7 @@
 
 See the [migration plan](python-migration-plan.md) for work order, status, completion criteria, and decisions. Keep this guide in simple English.
 
-The [backend contract](backend-contract.md) describes current source behavior, client requirements, intended fixes, and questions for reference capture.
+The [backend contract](backend-contract.md) records historical PHP behavior, client requirements, and the agreed Python fixes.
 
 ## Purpose and limits
 
@@ -24,29 +24,21 @@ These are the main implementation and historical source locations:
 | --- | --- |
 | `backend/` | Python application, SQLite access, form/verse parsing, templates, static assets, and Bible content |
 | `pyproject.toml`, `uv.lock` | Python requirements and locked dependencies |
-| `www/urls.php`, `www/views/` | Old routes and handlers |
-| `www/loadchapter.inc.php` | Chapter loading, including the special `nwt` layout |
-| `www/content/` | SQLite catalog and translation text databases |
-| `www/templates/`, `www/static/` | Templates and static files |
 | `src/Paths.cpp`, `src/Translation.cpp`, `src/Languages.cpp` | Client URLs and content loading |
 | `src/StartupTracker.cpp`, `src/Feedback.cpp` | Client POST requests |
 | `docker-compose.yml`, `proxy.conf` | Python container configuration and the existing outer host proxy example |
 | `tools/release/` | Private SQLite backup/verify/restore commands, synthetic rehearsal data, and regression checks |
 | `docs/python-release.md` | Release, cutover, updates, recovery, and routine operations |
-| `tools/php-reference/` | Tested, isolated PHP 5.6.40 reference setup and checksum manifest |
-| `docs/php-reference.md` | PHP reference startup, settings, checks, reset, and stop commands |
-| `tests/backend/` | External HTTP tests, reference capture, and saved responses |
+| `tests/backend/` | External HTTP tests and saved responses |
 | `docs/backend-tests.md` | Quick/full commands, BASE_URL, data observation, and test expectations |
 | `docs/python-migration-plan.md` | Plan, status, and decisions |
 | `docs/backend-contract.md` | Source-based contract and reference test checklist |
 
-Implementation unit tests are in `backend/tests/`; run `uv run --locked pytest -q` from the repository root. See the test guide for dependencies, coverage, and suite selection. The server currently stores user databases at `www/startup.sqlite` and `www/feedback.sqlite`; the release moves them consistently to `data/` with UID/GID 10001.
+Implementation unit tests are in `backend/tests/`; run `uv run --locked pytest -q` from the repository root. See the test guide for dependencies, coverage, and suite selection. The production user databases have been moved to `data/startup.sqlite` and `data/feedback.sqlite`, mounted into the Python container with UID/GID 10001.
 
 ## Local startup
 
-For the old service, follow the tested [PHP reference server guide](php-reference.md). It uses pinned PHP 5.6.40/nginx images, a fixed Git content snapshot, read-only mounts, and temporary startup/feedback databases. Only `http://127.0.0.1:10056` is published. Setup checks and a complete reset passed; image identities and results are in [verification.md](../tools/php-reference/verification.md). The containers were stopped after verification.
-
-The root Dockerfile uses Python 3.12.12 (Debian Bookworm slim) and uv 0.9.10. Both base indexes are pinned by digest. `uv sync --locked --no-dev --no-install-project` installs runtime dependencies from `uv.lock`; no dependency resolution or downloads occur at startup. The image includes Bible content, templates, and static assets. Local user databases, logs, caches, tests, and the old PHP tree are excluded by `.dockerignore`. Image build normalizes content read permissions, including when local source files are mode 600/700.
+The root Dockerfile uses Python 3.12.12 (Debian Bookworm slim) and uv 0.9.10. Both base indexes are pinned by digest. `uv sync --locked --no-dev --no-install-project` installs runtime dependencies from `uv.lock`; no dependency resolution or downloads occur at startup. The image includes Bible content, templates, and static assets. Only Python runtime sources and dependency manifests are included by `.dockerignore`; local user databases, logs, caches, and tests are excluded. Image build normalizes content read permissions, including when local source files are mode 600/700.
 
 From the repository root, with Docker Engine and Compose v2 available:
 
@@ -95,9 +87,7 @@ Historical Qt source is used to define client encoding fixtures. A local Qt inst
 
 ## Tests
 
-Use the [external test guide](backend-tests.md) while implementing the service. The tests need only Python's standard library and a separately running server. Set `BASE_URL` and `USER_DATA_DIR` for temporary SQLite files, then run `python3 tests/backend/run.py quick` or `full`. The default Python profile checks deliberate fixes; the PHP profile validates the captured old behavior. Local reports are in `tests/backend/.local/`. Updating references is an explicit capture and review; failures never update them automatically.
-
-The smaller PHP setup check remains `python3 tools/php-reference/reference.py check` after local startup. It checks the isolated server itself. The external suite adds saved responses, malformed requests, form storage checks, and full catalog/content coverage. Both are separate from checks on the final Python image and real phones.
+Use the [external test guide](backend-tests.md) when validating changes. The tests need only Python's standard library and a separately running server. Set `BASE_URL` and `USER_DATA_DIR` for temporary SQLite files, then run `python3 tests/backend/run.py quick` or `full`. The default Python profile checks deliberate fixes; the optional PHP comparison profile retains the historical expectations without requiring the removed PHP tooling. Local reports are in `tests/backend/.local/`. The saved references are immutable migration evidence; failures never update them automatically. The PHP capture tool and runtime have been removed.
 
 Production comparison uses a separate, limited read-only procedure described in the plan. Do not point the normal test suite, which includes POST and invalid requests, at production.
 

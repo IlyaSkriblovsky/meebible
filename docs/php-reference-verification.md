@@ -2,7 +2,7 @@
 
 Checked on 2026-10-24 at 13:17 UTC. Result: **PASS**.
 
-This records migration step 3. It is a setup smoke check, not the full reference response corpus, full-content check, or production comparison. See the [operating guide](../../docs/php-reference.md) for commands.
+This records migration step 3. It is a setup smoke check, not the full reference response corpus, full-content check, or production comparison. The PHP startup guide and tooling were retired on 2026-11-23; this record is historical.
 
 ## Environment
 
@@ -26,7 +26,7 @@ PHP:   sha256:7cfd6ccb875ff314b2c672b62aa3169fe79d54bf3422b7b0017955b3457ca1a7
 nginx: sha256:cd64407576751d9b9ba4924f758d3d39fe76a6e142c32169625b60934c95f057
 ```
 
-The application snapshot is from Git revision `ebfbcd85cd01cf8c62f0fb59cf7533f5befc85c3`. It contains 290 regular files, including 101 SQLite content files. The full source hash map is saved locally as `.local/snapshot.json`. Individual database hashes are committed in [content.sha256](content.sha256); that manifest's SHA-256 is `e53a81911dc471dd3d2f1c203bb481fc1875b70d60160218222776aaf4046d5d`.
+The application snapshot is from Git revision `ebfbcd85cd01cf8c62f0fb59cf7533f5befc85c3`. It contains 290 regular files, including 101 SQLite content files. The full source hash map is saved locally as `tools/php-reference/.local/snapshot.json`. Individual database hashes are committed in `tools/php-reference/content.sha256` (historical, available in Git history); that manifest's SHA-256 is `e53a81911dc471dd3d2f1c203bb481fc1875b70d60160218222776aaf4046d5d`.
 
 Configuration and checker hashes used for this run:
 
@@ -74,4 +74,4 @@ Each successful run makes 20 checked HTTP requests, plus safe metadata readiness
 
 Tested the documented `prepare`, `pull`, `up -d`, `check`, `logs`, `ps -a`, and `down` commands. A complete `down` → `up -d` reset removed both synthetic user databases and the Smarty cache. Counts changed from one row per table to zero, then back to one after another successful check. All 20 response statuses and decoded body hashes matched across the cold starts. Changing Date headers and compressed wire bytes were not required to match.
 
-Raw local details are in ignored `.local/verification.json`, `.local/fpm-info.txt`, and `.local/lifecycle.json`. These contain only synthetic user values. The containers were removed with `down` after verification; the fixed snapshot and images remain available for step 4. No production requests were made.
+Raw local details remain in the ignored `tools/php-reference/.local/` directory: `verification.json`, `fpm-info.txt`, and `lifecycle.json`. These contain only synthetic user values. The containers were removed with `down` after verification; the fixed snapshot and images remain available for step 4. No production requests were made.

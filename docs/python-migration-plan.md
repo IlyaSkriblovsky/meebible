@@ -1,6 +1,8 @@
 # MeeBible Python migration plan
 
-Last updated: 2026-11-17.
+> Historical context: `www/`, `tools/php-reference/`, and the PHP startup/capture tools were removed on 2026-11-23 after production migration. References to those paths below describe the former implementation and migration work, not current runtime dependencies. The saved compatibility fixtures remain in `tests/backend/reference/`. See the [Python guide](python-backend.md) for current operation.
+
+Last updated: 2026-11-23.
 
 The goal is to keep existing MeeBible clients on Symbian and MeeGo working by replacing PHP 5.6 with a small Python + FastAPI service. New features, new users, and a redesign are out of scope. We will not migrate to PHP 8.
 
@@ -103,8 +105,8 @@ Unsafe behavior in the old implementation is not a compatibility requirement. Co
 
 ### 2026-10-24 — step 3: isolated PHP reference server
 
-- Added a separate Compose project in [`tools/php-reference/`](../tools/php-reference/compose.yml), tested setup/check commands, and a [reference server guide](php-reference.md). The old application and deployment Compose files are unchanged.
-- Pinned the official PHP 5.6.40 and nginx 1.25.4 images by digest and selected linux/amd64. Verified SQLite3, DOM, and mbstring; recorded image identities, runtime settings, and check results in [verification.md](../tools/php-reference/verification.md).
+- Added a separate Compose project in `tools/php-reference/` (historical, removed), tested setup/check commands, and a historical PHP reference server guide (removed; see Git history). The old application and deployment Compose files are unchanged.
+- Pinned the official PHP 5.6.40 and nginx 1.25.4 images by digest and selected linux/amd64. Verified SQLite3, DOM, and mbstring; recorded image identities, runtime settings, and check results in [verification.md](php-reference-verification.md).
 - Exported the committed `www` tree from `ebfbcd85cd01cf8c62f0fb59cf7533f5befc85c3`: 290 source/content files and 101 SQLite content hashes. The server uses this fixed copy, not live working files or user databases. Full snapshot hashes are checked before and after requests.
 - Kept FPM on a closed internal network with no published port or default IPv4 route. Only nginx publishes `127.0.0.1:10056`. Docker 29 did not publish ports on an internal-only network, so nginx also uses a separate bridge. Both containers run without root, with read-only host mounts/root filesystems and resource limits. PHP has no route to the nginx bridge or the internet.
 - Used tmpfs for startup/feedback databases and Smarty output. Relative database paths are links into `/data`; the unmodified handlers create the old schemas and commit writes there. No real user data is copied or kept.
@@ -267,3 +269,13 @@ Unsafe behavior in the old implementation is not a compatibility requirement. Co
 - The owner reported that the Python backend has been deployed to the production server and that the service works.
 - The owner performed the deployment using their own procedure and reported a successful full-mode run of the project test suite against the deployed service.
 - Marked step 11 Done and the Python migration complete, based on the owner's report. The reported deployment procedure and production test result are distinct from the earlier locally rehearsed release procedure and its recorded counts/timings.
+
+## Post-migration PHP retirement — 2026-11-23
+
+- Removed the tracked `www/` implementation, bundled Smarty, PHP routing/startup configuration, duplicate content/static files, and `tools/php-reference/` runtime tooling. Before deletion, all 105 content files and 30 static assets matched the retained copies in `backend/` byte-for-byte.
+- Removed the PHP-only capture script and Docker database observer. Kept the saved response corpus, chapter index, historical comparison expectations, and Python HTTP, unit/API, and backup/restore checks. The independent ESV fetcher now points to `backend/content/trans.sqlite`.
+- Removed the obsolete PHP startup guide. Moved the historical setup results to [PHP reference verification](php-reference-verification.md), repaired links, and updated current operation/backup instructions for the production Python service and `data/`.
+- Preserved local user SQLite files, `data/`, backups, ignored PHP snapshot/reports, and earlier HTTP reports. The ignored `tools/php-reference/.local/` directory can remain on existing checkouts as private historical evidence; no active tool reads it.
+- Validation: 106 unit/API cases, 24 external-tool regression tests, and 6 backup/restore tests passed. Built a new local Python image and ran the default full external suite with a disposable bind directory: **109,718 passed, 0 failed, 0 skipped**, including all 109,505 chapters, in 38.85 seconds. Report: `tests/backend/.local/php-cleanup-2026-11-23/full-python.json` (local, ignored). The temporary container and network were removed afterward.
+- `git diff --check` and Ruff for `backend/` and changed `support.py` passed. Ruff on `run.py` reports seven pre-existing findings, confirmed against the pre-cleanup version; unrelated lint cleanup was not included.
+- No SSH, production changes, or real-device checks were performed. The old Python 2 ESV network downloader was not executed. Optional external policy checks were not enabled; the required default full suite passed. No commit was created.

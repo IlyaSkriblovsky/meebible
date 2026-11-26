@@ -7,7 +7,6 @@ import http.client
 import json
 import re
 import sqlite3
-import subprocess
 import threading
 import xml.etree.ElementTree as ET
 from contextlib import closing
@@ -17,9 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 REFERENCE = HERE / "reference"
-COMPOSE = ["docker", "compose", "-f", str(ROOT / "tools/php-reference/compose.yml")]
 
 
 def need(condition, message):
@@ -292,35 +289,10 @@ def database_value(value):
         return {"invalid_utf8_base64": base64.b64encode(value).decode("ascii")}
 
 
-def user_data(directory=None, php_reference=False):
-    if php_reference:
-        code = """
-        $out = array();
-        foreach (array("startup", "feedback") as $table) {
-            $out[$table] = array("rows" => array(), "columns" => array());
-            if (!file_exists("/data/$table.sqlite")) continue;
-            $db = new SQLite3("/data/$table.sqlite", SQLITE3_OPEN_READONLY);
-            if (!$db->querySingle("SELECT count(*) FROM sqlite_master WHERE name='$table'")) continue;
-            $r = $db->query("PRAGMA table_info($table)");
-            while ($row = $r->fetchArray(SQLITE3_ASSOC)) $out[$table]["columns"][] = $row;
-            $r = $db->query("SELECT * FROM $table ORDER BY id");
-            while ($row = $r->fetchArray(SQLITE3_ASSOC)) {
-                foreach ($row as $key => $v)
-                    if (is_string($v) && !mb_check_encoding($v, "UTF-8"))
-                        $row[$key] = array("invalid_utf8_base64" => base64_encode($v));
-                $out[$table]["rows"][] = $row;
-            }
-        }
-        echo json_encode($out);
-        """
-        return json.loads(
-            subprocess.check_output(
-                [*COMPOSE, "exec", "-T", "php", "php", "-r", code], text=True
-            )
-        )
+def user_data(directory=None):
     need(
         directory is not None,
-        "POST checks need USER_DATA_DIR / --user-data, or --php-reference",
+        "POST checks need USER_DATA_DIR / --user-data",
     )
     result = {}
     for table in ("startup", "feedback"):

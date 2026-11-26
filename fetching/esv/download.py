@@ -15,7 +15,7 @@ mee2yv = dict(zip(meebible_bookcodes, yv_bookcodes))
 transCode = 'esv'
 yv_transCode = 'esv'
 
-trans = sqlite3.Connection('../../www/content/trans.sqlite')
+trans = sqlite3.Connection('../../backend/content/trans.sqlite')
 c = trans.cursor()
 
 c.execute("SELECT bookCode, bookName FROM books WHERE transCode='{0}' ORDER BY bookNo".format(transCode))

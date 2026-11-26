@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""External MeeBible contract checks. Default profile is the future Python contract."""
+"""External MeeBible contract checks. Default profile is the Python contract."""
 
 import argparse
 import concurrent.futures
@@ -180,9 +180,7 @@ def check_passage_redirect(args, response, indexed, case, policy):
 def check_case(args, manifest, indexed, case):
     entry = indexed.get(case["id"])
     policy = case.get("python", {}) if args.profile == "python" else {}
-    before = (
-        user_data(args.user_data, args.php_reference) if case.get("writes") else None
-    )
+    before = user_data(args.user_data) if case.get("writes") else None
     started = time.time()
     response = request(args.base_url, case)
     if policy:
@@ -236,7 +234,7 @@ def check_case(args, manifest, indexed, case):
             "HEAD length differs from GET",
         )
     if before is not None:
-        after = user_data(args.user_data, args.php_reference)
+        after = user_data(args.user_data)
         changes = delta(before, after)
         if policy.get("no_write"):
             need(
@@ -275,28 +273,13 @@ def check_case(args, manifest, indexed, case):
 
 
 def run(args):
-    url = local_url(args.base_url)
-    need(
-        args.profile != "python" or url.port != 10056,
-        "Port 10056 is reserved for old PHP. Run the Python server on a distinct port.",
-    )
-    if args.php_reference:
-        need(
-            url.hostname in {"127.0.0.1", "localhost"} and url.port == 10056,
-            "--php-reference may observe only the fixed local PHP server",
-        )
-        need(
-            args.profile == "php",
-            "Use --user-data for the Python profile; PHP tmpfs belongs to the PHP server",
-        )
+    local_url(args.base_url)
     if not args.read_only:
         need(
-            args.user_data or args.php_reference,
+            args.user_data,
             "Set USER_DATA_DIR / --user-data for temporary SQLite files, or explicitly use --read-only",
         )
-        user_data(
-            args.user_data, args.php_reference
-        )  # Validate the observer before sending requests.
+        user_data(args.user_data)  # Validate the observer before sending requests.
     manifest = load_reference()
     indexed = {entry["request"]["id"]: entry for entry in manifest["cases"]}
     report = {
@@ -521,7 +504,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--user-data", type=Path, default=os.environ.get("USER_DATA_DIR")
     )
-    parser.add_argument("--php-reference", action="store_true")
     parser.add_argument(
         "--read-only",
         action="store_true",

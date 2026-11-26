@@ -1,6 +1,5 @@
 *.sw[po]
 /logs
-/www/compile
 **/venv/
 
 /data/
@@ -11,3 +10,6 @@
 *.pyc
 
 .DS_Store
+
+# Preserve private evidence from the retired PHP reference environment.
+/tools/php-reference/.local/
