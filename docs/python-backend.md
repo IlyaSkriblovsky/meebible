@@ -97,6 +97,10 @@ The owner reported successful production deployment and a passing full-mode test
 
 ## Updates and maintenance
 
+GitHub Actions now tests and builds the backend, then publishes successful
+`master` builds to GHCR. See [CI and GHCR deployment](ghcr-deployment.md) for
+the standalone production Compose file and updates without a server checkout.
+
 The [update procedure](python-release.md#updates-and-failed-releases) uses a new commit, new pins/lock where needed, a unique image tag, disposable validation, and a consistent pre-update backup. Recreate the selected image with `--no-build --pull never --wait`. Keep the previous working Python image and latest user data available for recovery. Docker logs rotate at 5 MiB with two files; proxy logs follow the server policy.
 
 ## Backup and restore

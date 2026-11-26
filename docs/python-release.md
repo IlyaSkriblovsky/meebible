@@ -1,5 +1,9 @@
 # Python release and recovery
 
+For current CI-built images and deployment without a repository checkout, use
+the [GHCR deployment guide](ghcr-deployment.md). The manual build and transfer
+procedure below remains available as a fallback.
+
 > Historical context: `www/`, `tools/php-reference/`, and the PHP startup/capture tools were removed on 2026-11-23 after production migration. References to those paths below describe the former implementation and migration work, not current runtime dependencies. The saved compatibility fixtures remain in `tests/backend/reference/`. See the [Python guide](python-backend.md) for current operation.
 
 The owner reported successful production deployment and a passing full-mode test-suite run on 2026-11-17. They used their own deployment procedure. This guide preserves the release and recovery procedure prepared and rehearsed during migration.

@@ -1,0 +1,110 @@
+name: Backend
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.9.10'
+          python-version: '3.12.12'
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Unit and API tests
+        run: uv run --locked pytest -q
+      - name: External test harness checks
+        run: uv run --locked python -m unittest discover -s tests/backend -p 'test_*.py' -v
+
+  image:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      MEEBIBLE_IMAGE: meebible-ci:${{ github.sha }}
+      MEEBIBLE_PORT: '10057'
+      COMPOSE_PROJECT_NAME: meebible-ci
+      COMPOSE_FILE: compose.production.yml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build candidate
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.MEEBIBLE_IMAGE }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start candidate with disposable data
+        run: |
+          mkdir -p tests/backend/.local
+          sudo install -d -o 10001 -g 10001 -m 0700 data
+          docker compose up -d --no-build --pull never --wait --wait-timeout 90
+      - name: HTTP contract tests against the candidate
+        run: |
+          sudo env BASE_URL=http://127.0.0.1:10057 USER_DATA_DIR="$PWD/data" \
+            python3 tests/backend/run.py quick
+      - name: Collect container logs
+        if: always()
+        run: |
+          mkdir -p tests/backend/.local
+          docker compose logs --no-color > tests/backend/.local/container.log 2>&1
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: backend-container-reports
+          path: |
+            tests/backend/.local/quick-python.json
+            tests/backend/.local/container.log
+          include-hidden-files: true
+          retention-days: 14
+      - name: Stop candidate
+        if: always()
+        run: docker compose down
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tested image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          image="ghcr.io/${REPOSITORY,,}"
+          docker tag "$MEEBIBLE_IMAGE" "$image:sha-$GITHUB_SHA"
+          docker tag "$MEEBIBLE_IMAGE" "$image:master"
+          docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:master"
+          digest=$(docker image inspect "$image:sha-$GITHUB_SHA" --format '{{index .RepoDigests 0}}')
+          printf 'Published `%s:sha-%s`\n\nDeploy with `MEEBIBLE_IMAGE=%s`.\n' \
+            "$image" "$GITHUB_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"

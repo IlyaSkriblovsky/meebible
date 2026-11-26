@@ -14,6 +14,7 @@ Full-text unicode-aware search is supported. You can find Bible places by phrase
 
 ## Backend maintenance
 
+- [CI and production deployment from GHCR](docs/ghcr-deployment.md)
 - [Python migration plan and progress](docs/python-migration-plan.md)
 - [Backend contract and compatibility checks](docs/backend-contract.md)
 - [External backend tests](docs/backend-tests.md)
