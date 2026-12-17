@@ -135,6 +135,29 @@ class HarnessChecks(unittest.TestCase):
         with self.assertRaises(AssertionError):
             compare(response, expected, body, "xml")
 
+    def test_catalog_accepts_additions_and_preserves_reference_entries(self):
+        manifest = load_reference()
+        entry = next(entry for entry in manifest["cases"] if entry["request"]["id"] == "meta")
+        body = (REFERENCE / entry["body_file"]).read_bytes()
+        language = b'<language code="new" name="New language" selfname="New language"/>'
+        extra_pair = b'<transLang code="new" name="New language edition"/>'
+        extra_translation = b'<trans code="new" copyright="" sourceUrl="" rtl="0">' + extra_pair + b'</trans>'
+        expanded = (
+            body.replace(b"</languages>", language + b"</languages>")
+            .replace(b"</trans>", extra_pair + b"</trans>", 1)
+            .replace(b"</translations>", extra_translation + b"</translations>")
+        )
+        response = Response(200, entry["response"]["headers"], b"", expanded)
+        compare(response, entry["response"], body, "catalog")
+        for broken in (
+            expanded.replace(language, b""),
+            expanded.replace(extra_pair, extra_pair * 2, 1),
+            expanded.replace(b'code="nwt"', b'code="renamed"', 1),
+        ):
+            with self.subTest(body=broken[:100]), self.assertRaises(AssertionError):
+                response.body = broken
+                compare(response, entry["response"], body, "catalog")
+
     def test_chapter_comparison_is_byte_exact(self):
         expected = {"status": 200, "headers": [("Content-Type", "text/html;charset=UTF-8")]}
         body = b'<span verse="1">A verse.</span>\n'
@@ -270,6 +293,22 @@ class HarnessChecks(unittest.TestCase):
         sorted_body = body.replace(b'>Zulu</div><div class="translation">Alpha<', b'>Alpha</div><div class="translation">Zulu<')
         response = Response(200, expected["headers"], b"", sorted_body)
         compare(response, expected, body, "home")
+        counted_body = b"<p>MeeBible supports 3 Bible translations in 2 languages.</p>" + body
+        expanded = (
+            b"<p>MeeBible supports 5 Bible translations in 3 languages.</p>"
+            + sorted_body.replace(
+                b'<div class="translation">Zulu</div>',
+                b'<div class="translation">New</div><div class="translation">Zulu</div>',
+            ).replace(
+                b'<div class="language"><h3>Russian',
+                b'<div class="language"><h3>French</h3><div class="translation">French edition</div></div>'
+                b'<div class="language"><h3>Russian',
+            )
+        )
+        compare(Response(200, expected["headers"], b"", expanded), expected, counted_body, "home")
+        with self.assertRaises(AssertionError):
+            stale = expanded.replace(b"5 Bible translations", b"3 Bible translations")
+            compare(Response(200, expected["headers"], b"", stale), expected, counted_body, "home")
         for broken in (
             body,
             sorted_body.replace(b'<div class="translation">Zulu</div>', b''),

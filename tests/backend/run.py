@@ -19,6 +19,8 @@ from support import (
     HTTPConnectionPool,
     REFERENCE,
     Page,
+    compare_catalog,
+    compare_home,
     delta,
     load_reference,
     local_url,
@@ -100,12 +102,10 @@ def compare(response, expected, body, kind, allowed_media=None):
             xml_value(response.body) == xml_value(body),
             "XML values, attributes, or element order differ",
         )
+    elif kind == "catalog":
+        compare_catalog(response.body, body)
     elif kind == "home":
-        need(
-            Page(response.body).home_value()
-            == Page(body).home_value(sort_publications=True),
-            "Home content differs or publications are not sorted by name within each language",
-        )
+        compare_home(response.body, body)
     elif kind in {"page", "passage"}:
         need(
             Page(response.body).value(kind == "passage")
@@ -189,7 +189,7 @@ def check_case(args, manifest, indexed, case):
             response.status in statuses, f"HTTP {response.status}, expected {statuses}"
         )
         kind = policy["kind"]
-        if kind in {"home", "passage", "bytes"}:
+        if kind in {"catalog", "home", "passage", "bytes"}:
             need(entry is not None, "Missing captured case")
             compare(
                 response,
@@ -340,10 +340,12 @@ def run(args):
             all(lang in languages for _, lang in pairs),
             "Translation refers to an unknown language",
         )
-        need(
-            pairs == [(t["trans"], t["lang"]) for t in manifest["translations"]],
-            "Catalog pair order changed",
-        )
+        reference_pairs = [(t["trans"], t["lang"]) for t in manifest["translations"]]
+        known_pairs = set(reference_pairs)
+        need(len(pairs) == len(set(pairs)), "Duplicate catalog pair")
+        if args.profile == "python":
+            pairs = [pair for pair in pairs if pair in known_pairs]
+        need(pairs == reference_pairs, "Reference catalog pairs are missing or out of order")
         return response
 
     check("catalog-flow", catalog_flow)

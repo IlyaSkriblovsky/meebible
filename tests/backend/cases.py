@@ -16,8 +16,9 @@ def cases(profile=None, include_optional=False):
         result.append({"id": name, "path": path, "kind": kind, **options,
                        **({"python": python} if python else {})})
 
-    add("meta", "/meta", "xml")
-    add("meta-gzip", "/meta", "xml", headers={"Accept-Encoding": "gzip"})
+    add("meta", "/meta", "xml", python={"kind": "catalog"})
+    add("meta-gzip", "/meta", "xml", python={"kind": "catalog"},
+        headers={"Accept-Encoding": "gzip"})
     add("meta-head", "/meta", method="HEAD")
     for trans, lang, book, chapter in (
         ("kjv", "e", "ge", 1), ("kjv", "e", "re", 22),

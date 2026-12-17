@@ -9,6 +9,7 @@ import re
 import sqlite3
 import threading
 import xml.etree.ElementTree as ET
+from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -138,15 +139,62 @@ class HTTPConnectionPool:
 
 
 def xml_value(body):
-    def node(element):
-        return (
-            element.tag,
-            sorted(element.attrib.items()),
-            (element.text or "").strip(),
-            [node(child) for child in element],
-        )
+    return xml_tree_value(ET.fromstring(body))
 
-    return node(ET.fromstring(body))
+
+def xml_tree_value(element):
+    return (
+        element.tag,
+        sorted(element.attrib.items()),
+        (element.text or "").strip(),
+        [xml_tree_value(child) for child in element],
+    )
+
+
+def compare_catalog(body, reference):
+    actual = ET.fromstring(body)
+    expected = ET.fromstring(reference)
+
+    def keep_reference_entries(parent, baseline, tag, attributes, children=False):
+        codes = set()
+        reference_codes = {node.attrib["code"] for node in baseline}
+        for node in list(parent):
+            need(
+                node.tag == tag
+                and node.attrib.keys() == attributes
+                and bool(node.attrib["code"])
+                and (children or not len(node))
+                and not (node.text or "").strip(),
+                f"Invalid catalog {tag} entry",
+            )
+            code = node.attrib["code"]
+            need(code not in codes, f"Duplicate catalog {tag} code {code}")
+            codes.add(code)
+            if code not in reference_codes:
+                parent.remove(node)
+        return codes
+
+    languages = actual.find("languages")
+    translations = actual.find("translations")
+    need(languages is not None and translations is not None, "Missing catalog section")
+    language_codes = keep_reference_entries(
+        languages, expected.find("languages"), "language", {"code", "name", "selfname"}
+    )
+    expected_translations = {
+        node.attrib["code"]: node for node in expected.find("translations")
+    }
+    for translation in translations:
+        baseline = expected_translations.get(translation.get("code"), ())
+        codes = keep_reference_entries(translation, baseline, "transLang", {"code", "name"})
+        need(codes <= language_codes, "Translation refers to an unknown language")
+    keep_reference_entries(
+        translations, expected.find("translations"), "trans",
+        {"code", "sourceUrl", "copyright", "rtl"}, children=True,
+    )
+    need(
+        xml_tree_value(actual) == xml_tree_value(expected),
+        "Reference catalog values, attributes, or element order differ",
+    )
 
 
 def words(text):
@@ -169,7 +217,7 @@ class Page(HTMLParser):
         self.superscripts = []
         self.holes = []
         self.language_groups = []
-        self.publication_text = set()
+        self.language_text = set()
         self.feed(body.decode("utf-8"))
 
     def handle_starttag(self, tag, attributes):
@@ -196,6 +244,7 @@ class Page(HTMLParser):
         classes = attrs.get("class", "").split()
         if tag == "div" and "language" in classes:
             node["publications"] = []
+            node["label"] = []
             self.language_groups.append(node)
         if tag == "div" and "translation" in classes:
             for parent in reversed(self.stack):
@@ -235,8 +284,12 @@ class Page(HTMLParser):
     def handle_data(self, data):
         if any(node["tag"] in {"script", "style"} for node in self.stack):
             return
-        if any(node.get("publication") for node in self.stack):
-            self.publication_text.add(len(self.text))
+        for node in reversed(self.stack):
+            if "publications" in node:
+                self.language_text.add(len(self.text))
+                if not any(parent.get("publication") for parent in self.stack):
+                    node["label"].append(data)
+                break
         self.text.append(data)
         for node in self.stack:
             node["text"].append(data)
@@ -261,25 +314,57 @@ class Page(HTMLParser):
             )
         return result
 
-    def home_value(self, sort_publications=False):
+    def home_value(self):
         result = self.value()
         # Compare each language's publications separately from the surrounding text.
         result["text"] = words(
             " ".join(
                 text
                 for index, text in enumerate(self.text)
-                if index not in self.publication_text
+                if index not in self.language_text
             )
         )
         # The saved PHP page has a fixed 2013 copyright end year.
         result["text"] = re.sub(
             r"(© 2011[–-])\d{4}(?= Ilya Skriblovsky)", r"\1YEAR", result["text"]
         )
-        result["publications"] = []
+        publications = {}
         for language in self.language_groups:
+            label = words(" ".join(language["label"]))
+            need(label and label not in publications, "Missing or duplicate home language label")
             names = [words("".join(node["text"])) for node in language["publications"]]
-            result["publications"].append(sorted(names) if sort_publications else names)
-        return result
+            need(names and all(names), f"Empty publication list or name for {label}")
+            publications[label] = names
+        return result, publications
+
+
+def compare_home(body, reference):
+    actual, publications = Page(body).home_value()
+    expected, baseline = Page(reference).home_value()
+    counter = re.compile(r"(MeeBible supports )([0-9]+)( Bible translations in )([0-9]+)( languages\.)")
+    if counter.search(expected["text"]):
+        match = counter.search(actual["text"])
+        need(match is not None, "Missing home catalog totals")
+        need(
+            (int(match[2]), int(match[4])) == (sum(map(len, publications.values())), len(publications)),
+            "Home catalog totals do not match the listed publications",
+        )
+        for page in (actual, expected):
+            page["text"] = counter.sub(r"\g<1>COUNT\g<3>COUNT\g<5>", page["text"], count=1)
+    need(actual == expected, "Home content outside the translation list differs")
+    need(
+        [label for label in publications if label in baseline] == list(baseline),
+        "Reference languages are missing or out of order on the home page",
+    )
+    for label, names in publications.items():
+        old_counts = Counter(baseline.get(label, []))
+        counts = Counter(names)
+        need(names == sorted(names), f"Publications are not sorted for {label}")
+        need(not old_counts - counts, f"Reference publications are missing for {label}")
+        need(
+            all(amount <= max(1, old_counts[name]) for name, amount in counts.items()),
+            f"Duplicate publication names for {label}",
+        )
 
 
 def database_value(value):
